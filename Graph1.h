@@ -1,0 +1,141 @@
+#include "Graph.h"
+#include <bits/stdc++.h>
+using namespace std;
+template<class T,class E>
+class Graphmtx : public Graph<T,E>{
+private:
+    vector<T*> verticeslist;
+    E** edge;
+    vector<vector<bool>> hasedge;
+    int numedges;
+    int numvertices;
+    int cap;
+public:
+    Graphmtx(int cur_maxVertices){
+        cap=cur_maxVertices;
+        numedges=0;
+        numvertices=0;
+        verticeslist.reserve(cap);
+        edge=new E*[cur_maxVertices];
+        for(int i=0;i<cur_maxVertices;i++){
+            edge[i]=new E[cur_maxVertices];
+        }
+        hasedge=vector<vector<bool>>(cur_maxVertices,vector<bool>(cur_maxVertices,false));
+    }
+    Graphmtx(){
+        cap=maxVertices;
+        numedges=0;
+        numvertices=0;
+        verticeslist.reserve(cap);
+        edge=new E*[maxVertices];
+        for(int i=0;i<maxVertices;i++){
+            edge[i]=new E[maxVertices];
+        }
+        hasedge=vector<vector<bool>>(cap,vector<bool>(cap,false));
+    }
+    ~Graphmtx(){
+        for(int i=0;i<cap;i++)delete[] edge[i];
+        delete[] edge;
+    }
+
+    T* get_vertice(int i){return verticeslist[i];}
+
+    E get_edge(int i,int j){return edge[i][j];}
+    
+    int get_vertice_pos(T v){
+        for(int i=0;i<numvertices;i++){
+            if(*verticeslist[i]==v)
+                return i;
+        }
+        return -1;
+    }
+
+    int getFirstNeighborPos(T v){
+        int pos=get_vertice_pos(v);
+        for(int i=0;i<numvertices;i++){
+            if(hasedge[pos][i])
+                return i;
+        }
+        return -1;
+    }
+
+    int getNextNeighborPos(T v,T w){
+        int poscur=get_vertice_pos(v);
+        int posFirstNeighbor=get_vertice_pos(w);
+        for(int j=posFirstNeighbor+1;j<numvertices;j++){
+            if(hasedge[poscur][j])
+                return j;
+        }
+        return -1;
+    }
+
+    vector<T*> getAllNeighbor(T v){
+        vector<T*> result;
+        int pos=get_vertice_pos(v);
+        for(int i=0;i<numvertices;i++){
+            if(hasedge[pos][i]){
+                result.push_back(verticeslist[i]);
+            }
+        }
+        return result;
+    }
+
+    bool insertVertice(T& v){
+        if(numvertices==cap) return false;
+        verticeslist[numvertices]=&v;
+        numvertices++;
+        return true;
+    }
+
+    bool insertEdge(T v1,T v2,E e){
+         int pos1=get_vertice_pos(v1),pos2=get_vertice_pos(v2);
+        if(numedges==numvertices*(numvertices-1)/2){
+            if(!hasedge[pos1][pos2]) return false;
+            edge[pos1][pos2]=e;
+            edge[pos2][pos1]=e;
+            return true;
+        }
+        edge[pos1][pos2]=e;
+        edge[pos2][pos1]=e;
+        hasedge[pos1][pos2]=true;
+        hasedge[pos2][pos1]=true;
+        numedges++;
+        return true;
+    }
+
+    bool insertEdgeByID(int id1,int id2,E e){
+        if(numedges==numvertices*(numvertices-1)/2){
+            if(!hasedge[id1][id2]) return false;
+            edge[id1][id2]=e;
+            edge[id2][id1]=e;
+            return true;
+        }
+        edge[id1][id2]=e;
+        edge[id2][id1]=e;
+        hasedge[id1][id2]=true;
+        hasedge[id2][id1]=true;
+        return true;
+    }
+
+    bool removeVertice(T v){
+        return false;
+    }
+
+    bool removeEdge(T v1,T v2){
+        return false;
+    }
+
+    /*bool empty(){return numedges==0;}
+    bool full(){return numvertices==maxVertices||numedges==numvertices*(numvertices-1)/2;}
+    int vertices_num(){return numvertices;}
+    int edges_num(){return numedges;}
+    virtual T get_vertice(int i)=0;
+    virtual E get_edge(int i,int j)=0;//返回v[i]和v[j]之间的边
+    virtual int get_vertice_pos(T v)=0;
+    virtual int getFirstNeighborPos(T v)=0;
+    virtual int getNextNeighborPos(T v,T w)=0;
+    virtual bool insertVertice(T v)=0;
+    virtual bool insertEdge(T v1,T v2,E e)=0;
+    virtual bool removeVertice(T v)=0;
+    virtual bool removeEdge(T v1,T v2);*/
+};
