@@ -27,56 +27,11 @@ struct Task{
 };
 //将指定的过载节点中的一个任务迁移到其他连通的可容纳该任务的节点
 bool transfor_simple(Graph<Node,Edge>& network,vector<Node>& nodes,vector<Task>& tasks,vector<vector<int>>& taskdis,int curfullid,int curtaskid){
-    int N=nodes.size();
-    vector<int> hasexamin(N,0);
-    deque<int> a;
-    a.push_back(curfullid);
-    hasexamin[curfullid]=1;
-    while(!a.empty()){
-        int curExaminID=a.front();
-        if(curExaminID!=curfullid&&nodes[curExaminID].availableGPU-nodes[curExaminID].occupiedGPU>=tasks[curtaskid].demand){
-            taskdis[curExaminID].push_back(curtaskid);
-            taskdis[curfullid].pop_back();
-            tasks[curtaskid].endNodeid=curExaminID;
-            nodes[curfullid].occupiedGPU-=tasks[curtaskid].demand;
-            nodes[curExaminID].occupiedGPU+=tasks[curtaskid].demand;
-            return true;
-            break;
-        }
-        //当前队首节点不能承载待转移的任务，就将其弹出队列，同时将其未入队过的邻居入队
-        a.pop_front();
-        vector<Node*> neibors=network.getAllNeighbor(nodes[curExaminID]);
-        for(auto x : neibors){
-            int id=(*x).ID;
-            if(!hasexamin[id]){a.push_back(id);hasexamin[id]=1;}
-        }
-    }
-    return false;
 }
-
 bool simple_optimization(Graph<Node,Edge>& network,vector<Node>& nodes,vector<Task>& tasks,vector<int>& isfull,vector<int>& fullver,vector<int>& nofullver,vector<vector<int>>& taskdis){
-    while(!fullver.empty()){
-        int curfullid=fullver.back();//将要进行处理的过载节点id
-        int curfullid_task_size=taskdis[curfullid].size();
-        int curtaskid_index=curfullid_task_size-1;
-        int curtaskid=taskdis[curfullid][curtaskid_index];//默认首先转移任务向量末尾的那个任务
-        while(nodes[curfullid].occupiedGPU>nodes[curfullid].availableGPU){
-            assert(!taskdis[curfullid].empty());
-            transfor_simple(network,nodes,tasks,taskdis,curfullid,curtaskid);
-            //如果转移成功，那么考虑前面一位的任务是否需要转移;如果转移失败，那么考虑前面一位任务能否转移，所以无所如何要curtaskid--;
-            curtaskid_index--;
-            if(curtaskid_index==-1) break;//如果已经把所有任务都考虑完了，那么直接break，然后下面的if语句考虑当前过载的节点是否已经不过载
-            else{curtaskid=taskdis[curfullid][curtaskid_index];continue;}    
-        }
-
-        if(curtaskid_index==-1&&nodes[curfullid].occupiedGPU>nodes[curfullid].availableGPU) return false;//如果仍然过载，说明该任务不可优化
-        fullver.pop_back();
-    }
-    return true;
 }
 
 bool improved_optimization(Graph<Node,Edge>& network,vector<Node>& nodes,vector<Task>& tasks,vector<int>& isfull,vector<int>& fullver,vector<int>& nofullver,vector<vector<int>>& taskdis){
-
 }
 
 int main(){
