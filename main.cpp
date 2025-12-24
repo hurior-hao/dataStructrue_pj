@@ -36,7 +36,7 @@ bool dfs(vector<Task>& tasks,vector<Node>& nodes,vector<Node*>& nodeptr,vector<i
             tasks[curtaskid].endNodeid=(*x).ID;
             if(dfs(tasks,nodes,nodeptr,taskid,k+1,tasksize)) return true;
             (*x).occupiedGPU-=need;
-            tasks[curtaskid].endNodeid=tasks[curtaskid].startNodeid;
+            tasks[curtaskid].endNodeid=-1;
         }
     }
     return false;
@@ -60,6 +60,7 @@ int main(){
     Graphmtx<Node,Edge> network(N);
     vector<Node> nodes(N);
     int d;
+    //插入顶点
     for(int i=0;i<N;i++){
         cin>>d>>nodes[d-1].availableGPU;
         nodes[d-1].ID=d-1;
@@ -67,6 +68,7 @@ int main(){
     }
     Edge Toinsert;
     int a,b;
+    //插入边
     for(int i=0;i<M;i++){
         cin>>a>>b>>Toinsert.cost>>Toinsert.bandwidth;
         Toinsert.v1id=a-1;

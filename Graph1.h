@@ -18,7 +18,7 @@ public:
         cap=cur_maxVertices;
         numedges=0;
         numvertices=0;
-        verticeslist.reserve(cap);
+        verticeslist.resize(cap);
         edge=new E*[cur_maxVertices];
         connect=vector<int>(cap,-1);
         for(int i=0;i<cur_maxVertices;i++){
@@ -30,7 +30,7 @@ public:
         cap=maxVertices;
         numedges=0;
         numvertices=0;
-        verticeslist.reserve(cap);
+        verticeslist.resize(cap);
         edge=new E*[maxVertices];
         connect=vector<int>(cap,-1);
         for(int i=0;i<maxVertices;i++){
@@ -104,6 +104,7 @@ public:
         edge[pos2][pos1]=e;
         hasedge[pos1][pos2]=true;
         hasedge[pos2][pos1]=true;
+        Union(*verticeslist[pos1],*verticeslist[pos2]);
         numedges++;
         return true;
     }
@@ -119,6 +120,7 @@ public:
         edge[id2][id1]=e;
         hasedge[id1][id2]=true;
         hasedge[id2][id1]=true;
+        Union(*verticeslist[id1],*verticeslist[id2]);
         return true;
     }
 
