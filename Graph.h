@@ -16,10 +16,10 @@ public:
     int edges_num(){return numedges;}
     virtual T* get_vertice(int i)=0;
     virtual E get_edge(int i,int j)=0;//返回v[i]和v[j]之间的边
-    virtual int get_vertice_pos(T v)=0;
-    virtual int getFirstNeighborPos(T v)=0;
-    virtual int getNextNeighborPos(T v,T w)=0;
-    virtual vector<T*> getAllNeighbor(T v)=0;
+    virtual int get_vertice_id(T v)=0;
+    virtual int getFirstNeighborid(T v)=0;
+    virtual int getNextNeighborid(T v,T w)=0;
+    virtual vector<T*> getAllNeighid(T v)=0;
     virtual bool insertVertice(T& v)=0;
     virtual bool insertEdge(T v1,T v2,E e)=0;
     virtual bool removeVertice(T v)=0;

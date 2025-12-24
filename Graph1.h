@@ -43,11 +43,11 @@ public:
         delete[] edge;
     }
 
-    T* get_vertice(int i){return verticeslist[i];}
+    T* get_vertice(int id){return verticeslist[id];}
 
     E get_edge(int i,int j){return edge[i][j];}
     
-    int get_vertice_pos(T v){
+    int get_vertice_id(T v){
         for(int i=0;i<numvertices;i++){
             if(*verticeslist[i]==v)
                 return i;
@@ -55,8 +55,8 @@ public:
         return -1;
     }
 
-    int getFirstNeighborPos(T v){
-        int pos=get_vertice_pos(v);
+    int getFirstNeighborid(T v){
+        int pos=get_vertice_id(v);
         for(int i=0;i<numvertices;i++){
             if(hasedge[pos][i])
                 return i;
@@ -64,9 +64,9 @@ public:
         return -1;
     }
 
-    int getNextNeighborPos(T v,T w){
-        int poscur=get_vertice_pos(v);
-        int posFirstNeighbor=get_vertice_pos(w);
+    int getNextNeighborid(T v,T w){
+        int poscur=get_vertice_id(v);
+        int posFirstNeighbor=get_vertice_id(w);
         for(int j=posFirstNeighbor+1;j<numvertices;j++){
             if(hasedge[poscur][j])
                 return j;
@@ -74,9 +74,9 @@ public:
         return -1;
     }
 
-    vector<T*> getAllNeighbor(T v){
+    vector<T*> getAllNeighid(T v){
         vector<T*> result;
-        int pos=get_vertice_pos(v);
+        int pos=get_vertice_id(v);
         for(int i=0;i<numvertices;i++){
             if(hasedge[pos][i]){
                 result.push_back(verticeslist[i]);
@@ -87,13 +87,14 @@ public:
 
     bool insertVertice(T& v){
         if(numvertices==cap) return false;
-        verticeslist[numvertices]=&v;
+        int id=v.ID;
+        verticeslist[id]=&v;
         numvertices++;
         return true;
     }
 
     bool insertEdge(T v1,T v2,E e){
-         int pos1=get_vertice_pos(v1),pos2=get_vertice_pos(v2);
+         int pos1=get_vertice_id(v1),pos2=get_vertice_id(v2);
         if(numedges==numvertices*(numvertices-1)/2){
             if(!hasedge[pos1][pos2]) return false;
             edge[pos1][pos2]=e;
@@ -134,18 +135,18 @@ public:
 
     void computeConnect(){
         int kinds=0;
-        vector<int> behalfindex;
+        vector<int> behalfid;
         for(int i=0;i<cap;i++){
             if(connect[i]<0){
                 kinds++;
-                behalfindex.push_back(i);
+                behalfid.push_back(i);
             }
         }
-        connection=vector<vector<T*>>(kinds);
+        connection=vector<vector<T*>>(kinds);//connection的kinds个分量每个都代表一个连通分量，存放该分量中的节点的指针
         for(int i=0;i<cap;i++){
-            int curbehalf=find(*verticeslist[i]);
+            int curbehalfid=find(*verticeslist[i]);//找到id为i的节点的所属分量代表元的id
             for(int j=0;j<kinds;j++){
-                if(curbehalf==behalfindex[j]){
+                if(curbehalfid==behalfid[j]){
                     connection[j].push_back(verticeslist[i]);
                     break;
                 }
@@ -154,22 +155,21 @@ public:
     }
     vector<vector<T*>> getConnection(){return connection;}
 protected:
-    //返回类代表元的index
+    //返回类代表元的id
     int find(T v){
-        int pos=get_vertice_pos(v);
-        while(connect[pos]>=0){
-            pos=connect[pos];
+        int id=get_vertice_id(v);
+        while(connect[id]>=0){
+            id=connect[id];
         }
-        return pos;
+        return id;
     }
 
     void Union(T v1,T v2){
-        int pos1=get_vertice_pos(v1),pos2=get_vertice_pos(v2);
-        int par1=find(v1),par2=find(v2);
-        if(par1==par2) return;
-        if(connect[par1]>connect[par2]){connect[par2]+=connect[par1];connect[par1]=par2;return;}
-        connect[par1]+=connect[par2];
-        connect[par2]=par1;
+        int par_id_1=find(v1),par_id_2=find(v2);
+        if(par_id_1==par_id_2) return;
+        if(connect[par_id_1]>connect[par_id_2]){connect[par_id_2]+=connect[par_id_1];connect[par_id_1]=par_id_2;return;}
+        connect[par_id_1]+=connect[par_id_2];
+        connect[par_id_2]=par_id_1;
         return;
     }
 

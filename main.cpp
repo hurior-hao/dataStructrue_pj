@@ -26,7 +26,7 @@ struct Task{
     int demand;
 };
 
-bool dfs(vector<Task>& tasks,vector<Node>& nodes,vector<Node*>& nodeptr,vector<int>& taskid,int k,int tasksize){
+bool dfs(vector<Task>& tasks,vector<Node>& nodes,vector<Node*>& nodeptr,vector<int>& taskid,int k,int tasksize){//k表示当前处理到该连通分量中的第几个任务(0-based)
     if(k==tasksize) return true;
     int curtaskid=taskid[k];
     int need=tasks[curtaskid].demand;
@@ -35,17 +35,22 @@ bool dfs(vector<Task>& tasks,vector<Node>& nodes,vector<Node*>& nodeptr,vector<i
             (*x).occupiedGPU+=need;
             tasks[curtaskid].endNodeid=(*x).ID;
             if(dfs(tasks,nodes,nodeptr,taskid,k+1,tasksize)) return true;
+            //这种情况下无解，于是回溯
             (*x).occupiedGPU-=need;
             tasks[curtaskid].endNodeid=-1;
         }
     }
+    //均无解
     return false;
 }
 
-bool simple_optimization(Graph<Node,Edge>& network,vector<Node>& nodes,vector<Task>& tasks,vector<int>& isfull,vector<int>& fullver,vector<int>& nofullver,vector<vector<int>>& taskdis,vector<vector<Node*>>& connection_node,vector<vector<int>>& connection_task){
-    int n=connection_node.size();
+bool simple_optimization(Graph<Node,Edge>& network,vector<Node>& nodes,vector<Task>& tasks,vector<vector<int>>& taskdis,vector<vector<Node*>>& connection_node,vector<vector<int>>& connection_task){
+    int n=connection_node.size();//有n个连通分量
     for(int cur_connection=0;cur_connection<n;cur_connection++){
-        //对每个连通分量进行分配
+        //对每个连通分量进行任务分配————先对该连通分量的任务按照demand非递增排序
+        sort(connection_task[cur_connection].begin(),connection_task[cur_connection].end(),[&](int id1,int id2){
+        return tasks[id1].demand>tasks[id2].demand;}   
+    );
         vector<Node*> nodeptr=connection_node[cur_connection];
         vector<int> taskid=connection_task[cur_connection];
         int tasksize=taskid.size();
@@ -57,46 +62,43 @@ bool simple_optimization(Graph<Node,Edge>& network,vector<Node>& nodes,vector<Ta
 int main(){
     int N,M,T;
    cin>>N>>M>>T;
-    Graphmtx<Node,Edge> network(N);
-    vector<Node> nodes(N);
-    int d;
-    //插入顶点
+    Graphmtx<Node,Edge> network(N);//构建图网络
+    vector<Node> nodes(N);//存放节点。输入id为i+1的节点存储在nodes[i]中
+    int real_id;//将要读入的(真实)id
+    //读入顶点信息
     for(int i=0;i<N;i++){
-        cin>>d>>nodes[d-1].availableGPU;
-        nodes[d-1].ID=d-1;
-        network.insertVertice(nodes[d-1]);
+        cin>>real_id>>nodes[real_id-1].availableGPU;
+        nodes[real_id-1].ID=real_id-1;
+        network.insertVertice(nodes[real_id-1]);
     }
-    Edge Toinsert;
+    Edge Toinsert;//将要插入的边
     int a,b;
-    //插入边
+    //读入边信息
     for(int i=0;i<M;i++){
         cin>>a>>b>>Toinsert.cost>>Toinsert.bandwidth;
         Toinsert.v1id=a-1;
         Toinsert.v2id=b-1;
         network.insertEdgeByID(Toinsert.v1id, Toinsert.v2id, Toinsert);
     }
-    vector<Task> tasks(T);
-    vector<int> isfull(N,0);//维护isfull[i]表示ID为i的节点是否占满
-    vector<int> fullver;//存放满了的节点的id
-    vector<int> nofullver;//没满的节点
-    vector<vector<int>> taskdistr(N);//存放每个节点当前面对的任务
-    network.computeConnect();
-    vector<vector<Node*>> connection_node=network.getConnection();
-    vector<vector<int>> connection_task(connection_node.size()); 
-    int c;
-    for(int i=0;i<T;i++){
-        cin>>tasks[i].ID>>c>>tasks[i].demand;
-        tasks[i].startNodeid=c-1;
-        tasks[i].ID--;
-        tasks[i].endNodeid=c-1;
-        //对应节点的负载增加
+    vector<Task> tasks(T);//存放任务。输入id为i+1的任务存放在tasks[i]中
+    vector<vector<int>> taskdistr(N);//taskdistr[i]存放输入ID为i+1的节点当前面对的任务的task_id
 
-        //给对应节点分配任务
-        taskdistr[tasks[i].startNodeid].push_back(tasks[i].ID);
-        if(nodes[tasks[i].startNodeid].occupiedGPU>nodes[tasks[i].startNodeid].availableGPU){
-            isfull[tasks[i].startNodeid]=1;
-        }
+    network.computeConnect();
+    vector<vector<Node*>> connection_node=network.getConnection();//得到网络的连通信息,connetion_node[i]是一个节点指针向量，存放编号为i的连通分量中包含的节点
+
+    vector<vector<int>> connection_task(connection_node.size()); //connection_task[i]存放编号为i的连通分量中包含的任务的id
+    int real_taskid,real_startid;
+    //读入任务信息
+    for(int i=0;i<T;i++){
+        cin>>real_taskid>>real_startid>>tasks[i].demand;
+        tasks[real_taskid-1].ID=real_taskid-1;
+        tasks[real_taskid-1].startNodeid=real_startid-1;
+        tasks[real_taskid-1].endNodeid=real_startid-1;
+        //给对应id为real_startid节点分配任务
+        taskdistr[tasks[real_taskid-1].startNodeid].push_back(tasks[real_taskid-1].ID); 
     }
+
+    //收集每个连通分量中需要面对的的所有任务的id
     for(int i=0;i<connection_node.size();i++){
         for(auto x:connection_node[i]){
             for(auto taskid:taskdistr[(*x).ID]){
@@ -104,13 +106,8 @@ int main(){
             }
         }
     }
-    for(int i=0;i<N;i++){
-        if(isfull[i]) fullver.push_back(i);
-        else nofullver.push_back(i);
-    }
 
-    if(simple_optimization(network, nodes, tasks,isfull,fullver,nofullver,taskdistr,connection_node,connection_task)){
-        cout<<"可以优化："<<endl;
+    if(simple_optimization(network, nodes, tasks,taskdistr,connection_node,connection_task)){
         for(int i=0;i<T;i++){
             cout<<tasks[i].ID+1<<" "<<tasks[i].startNodeid+1<<" "<<tasks[i].endNodeid+1<<endl;
         }
@@ -119,8 +116,5 @@ int main(){
         }
     }
     else cout<<"该任务不可优化"<<endl;
-
-
-
 }
 
