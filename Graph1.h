@@ -1,5 +1,6 @@
 #include "Graph.h"
 #include <bits/stdc++.h>
+#include <utility>
 using namespace std;
 template<class T,class E>
 class Graphmtx : public Graph<T,E>{
@@ -10,6 +11,8 @@ private:
     int numedges;
     int numvertices;
     int cap;
+    vector<int> connect;
+    vector<vector<T*>> connection;
 public:
     Graphmtx(int cur_maxVertices){
         cap=cur_maxVertices;
@@ -17,6 +20,7 @@ public:
         numvertices=0;
         verticeslist.reserve(cap);
         edge=new E*[cur_maxVertices];
+        connect=vector<int>(cap,-1);
         for(int i=0;i<cur_maxVertices;i++){
             edge[i]=new E[cur_maxVertices];
         }
@@ -28,6 +32,7 @@ public:
         numvertices=0;
         verticeslist.reserve(cap);
         edge=new E*[maxVertices];
+        connect=vector<int>(cap,-1);
         for(int i=0;i<maxVertices;i++){
             edge[i]=new E[maxVertices];
         }
@@ -123,6 +128,47 @@ public:
 
     bool removeEdge(T v1,T v2){
         return false;
+    }
+
+    void computeConnect(){
+        int kinds=0;
+        vector<int> behalfindex;
+        for(int i=0;i<cap;i++){
+            if(connect[i]<0){
+                kinds++;
+                behalfindex.push_back(i);
+            }
+        }
+        connection=vector<vector<T*>>(kinds);
+        for(int i=0;i<cap;i++){
+            int curbehalf=find(*verticeslist[i]);
+            for(int j=0;j<kinds;j++){
+                if(curbehalf==behalfindex[j]){
+                    connection[j].push_back(verticeslist[i]);
+                    break;
+                }
+            }
+        }
+    }
+    vector<vector<T*>> getConnection(){return connection;}
+protected:
+    //返回类代表元的index
+    int find(T v){
+        int pos=get_vertice_pos(v);
+        while(connect[pos]>=0){
+            pos=connect[pos];
+        }
+        return pos;
+    }
+
+    void Union(T v1,T v2){
+        int pos1=get_vertice_pos(v1),pos2=get_vertice_pos(v2);
+        int par1=find(v1),par2=find(v2);
+        if(par1==par2) return;
+        if(connect[par1]>connect[par2]){connect[par2]+=connect[par1];connect[par1]=par2;return;}
+        connect[par1]+=connect[par2];
+        connect[par2]=par1;
+        return;
     }
 
     /*bool empty(){return numedges==0;}

@@ -25,13 +25,33 @@ struct Task{
     int endNodeid;
     int demand;
 };
-//将指定的过载节点中的一个任务迁移到其他连通的可容纳该任务的节点
-bool transfor_simple(Graph<Node,Edge>& network,vector<Node>& nodes,vector<Task>& tasks,vector<vector<int>>& taskdis,int curfullid,int curtaskid){
-}
-bool simple_optimization(Graph<Node,Edge>& network,vector<Node>& nodes,vector<Task>& tasks,vector<int>& isfull,vector<int>& fullver,vector<int>& nofullver,vector<vector<int>>& taskdis){
+
+bool dfs(vector<Task>& tasks,vector<Node>& nodes,vector<Node*>& nodeptr,vector<int>& taskid,int k,int tasksize){
+    if(k==tasksize) return true;
+    int curtaskid=taskid[k];
+    int need=tasks[curtaskid].demand;
+    for(auto x:nodeptr){
+        if((*x).availableGPU-(*x).occupiedGPU>=need){
+            (*x).occupiedGPU+=need;
+            tasks[curtaskid].endNodeid=(*x).ID;
+            if(dfs(tasks,nodes,nodeptr,taskid,k+1,tasksize)) return true;
+            (*x).occupiedGPU-=need;
+            tasks[curtaskid].endNodeid=tasks[curtaskid].startNodeid;
+        }
+    }
+    return false;
 }
 
-bool improved_optimization(Graph<Node,Edge>& network,vector<Node>& nodes,vector<Task>& tasks,vector<int>& isfull,vector<int>& fullver,vector<int>& nofullver,vector<vector<int>>& taskdis){
+bool simple_optimization(Graph<Node,Edge>& network,vector<Node>& nodes,vector<Task>& tasks,vector<int>& isfull,vector<int>& fullver,vector<int>& nofullver,vector<vector<int>>& taskdis,vector<vector<Node*>>& connection_node,vector<vector<int>>& connection_task){
+    int n=connection_node.size();
+    for(int cur_connection=0;cur_connection<n;cur_connection++){
+        //对每个连通分量进行分配
+        vector<Node*> nodeptr=connection_node[cur_connection];
+        vector<int> taskid=connection_task[cur_connection];
+        int tasksize=taskid.size();
+        if(!dfs(tasks,nodes,nodeptr,taskid,0,tasksize)) return false;
+    }
+    return true;
 }
 
 int main(){
@@ -58,16 +78,28 @@ int main(){
     vector<int> fullver;//存放满了的节点的id
     vector<int> nofullver;//没满的节点
     vector<vector<int>> taskdistr(N);//存放每个节点当前面对的任务
+    network.computeConnect();
+    vector<vector<Node*>> connection_node=network.getConnection();
+    vector<vector<int>> connection_task(connection_node.size()); 
     int c;
     for(int i=0;i<T;i++){
         cin>>tasks[i].ID>>c>>tasks[i].demand;
         tasks[i].startNodeid=c-1;
         tasks[i].ID--;
         tasks[i].endNodeid=c-1;
-        nodes[tasks[i].startNodeid].occupiedGPU+=tasks[i].demand;
+        //对应节点的负载增加
+
+        //给对应节点分配任务
         taskdistr[tasks[i].startNodeid].push_back(tasks[i].ID);
         if(nodes[tasks[i].startNodeid].occupiedGPU>nodes[tasks[i].startNodeid].availableGPU){
             isfull[tasks[i].startNodeid]=1;
+        }
+    }
+    for(int i=0;i<connection_node.size();i++){
+        for(auto x:connection_node[i]){
+            for(auto taskid:taskdistr[(*x).ID]){
+                connection_task[i].push_back(taskid);
+            }
         }
     }
     for(int i=0;i<N;i++){
@@ -75,8 +107,7 @@ int main(){
         else nofullver.push_back(i);
     }
 
-
-    if(simple_optimization(network, nodes, tasks,isfull,fullver,nofullver,taskdistr)){
+    if(simple_optimization(network, nodes, tasks,isfull,fullver,nofullver,taskdistr,connection_node,connection_task)){
         cout<<"可以优化："<<endl;
         for(int i=0;i<T;i++){
             cout<<tasks[i].ID+1<<" "<<tasks[i].startNodeid+1<<" "<<tasks[i].endNodeid+1<<endl;
