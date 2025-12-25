@@ -15,7 +15,7 @@ struct Node{
 struct Edge{
     int v1id;
     int v2id;
-    int cost;
+    int path_cost;
     int bandwidth;
 };
 
@@ -26,25 +26,32 @@ struct Task{
     int demand;
 };
 
-bool dfs(vector<Task>& tasks,vector<Node>& nodes,vector<Node*>& nodeptr,vector<int>& taskid,int k,int tasksize){//k表示当前处理到该连通分量中的第几个任务(0-based)
+bool dfs(vector<Task>& tasks,vector<Node>& nodes,vector<Node*>& nodeptr,vector<int>& taskid,int k,int tasksize,vector<vector<long long>> dist,int& allcost,vector<int>& taskcost){//k表示当前处理到该连通分量中的第几个任务(0-based)
     if(k==tasksize) return true;
     int curtaskid=taskid[k];
     int need=tasks[curtaskid].demand;
+    sort(nodeptr.begin(),nodeptr.end(),[&](Node* n1,Node* n2){
+        return dist[tasks[curtaskid].startNodeid][n1->ID]<dist[tasks[curtaskid].startNodeid][n2->ID];
+    });
     for(auto x:nodeptr){
         if((*x).availableGPU-(*x).occupiedGPU>=need){
+            allcost+=tasks[curtaskid].demand*dist[tasks[curtaskid].startNodeid][(*x).ID];
             (*x).occupiedGPU+=need;
             tasks[curtaskid].endNodeid=(*x).ID;
-            if(dfs(tasks,nodes,nodeptr,taskid,k+1,tasksize)) return true;
+            taskcost[curtaskid]+=tasks[curtaskid].demand*dist[tasks[curtaskid].startNodeid][(*x).ID];
+            if(dfs(tasks,nodes,nodeptr,taskid,k+1,tasksize,dist,allcost,taskcost)) return true;
             //这种情况下无解，于是回溯
+            taskcost[curtaskid]-=tasks[curtaskid].demand*dist[tasks[curtaskid].startNodeid][(*x).ID];
             (*x).occupiedGPU-=need;
             tasks[curtaskid].endNodeid=-1;
+            allcost-=tasks[curtaskid].demand*dist[tasks[curtaskid].startNodeid][(*x).ID];
         }
     }
     //均无解
     return false;
 }
 
-bool simple_optimization(Graph<Node,Edge>& network,vector<Node>& nodes,vector<Task>& tasks,vector<vector<int>>& taskdis,vector<vector<Node*>>& connection_node,vector<vector<int>>& connection_task){
+bool simple_optimization(Graph<Node,Edge>& network,vector<Node>& nodes,vector<Task>& tasks,vector<vector<int>>& taskdis,vector<vector<Node*>>& connection_node,vector<vector<int>>& connection_task,vector<vector<long long>> dist,int& allcost,vector<int>& taskcost){
     int n=connection_node.size();//有n个连通分量
     for(int cur_connection=0;cur_connection<n;cur_connection++){
         //对每个连通分量进行任务分配————先对该连通分量的任务按照demand非递增排序
@@ -54,7 +61,7 @@ bool simple_optimization(Graph<Node,Edge>& network,vector<Node>& nodes,vector<Ta
         vector<Node*> nodeptr=connection_node[cur_connection];
         vector<int> taskid=connection_task[cur_connection];
         int tasksize=taskid.size();
-        if(!dfs(tasks,nodes,nodeptr,taskid,0,tasksize)) return false;
+        if(!dfs(tasks,nodes,nodeptr,taskid,0,tasksize,dist,allcost,taskcost)) return false;
     }
     return true;
 }
@@ -75,7 +82,7 @@ int main(){
     int a,b;
     //读入边信息
     for(int i=0;i<M;i++){
-        cin>>a>>b>>Toinsert.cost>>Toinsert.bandwidth;
+        cin>>a>>b>>Toinsert.path_cost>>Toinsert.bandwidth;
         Toinsert.v1id=a-1;
         Toinsert.v2id=b-1;
         network.insertEdgeByID(Toinsert.v1id, Toinsert.v2id, Toinsert);
@@ -98,6 +105,8 @@ int main(){
         taskdistr[tasks[real_taskid-1].startNodeid].push_back(tasks[real_taskid-1].ID); 
     }
 
+    vector<int> taskcost(T,0);
+    auto[dist,next] = network.floydDistNext();
     //收集每个连通分量中需要面对的的所有任务的id
     for(int i=0;i<connection_node.size();i++){
         for(auto x:connection_node[i]){
@@ -107,13 +116,16 @@ int main(){
         }
     }
 
-    if(simple_optimization(network, nodes, tasks,taskdistr,connection_node,connection_task)){
+    int allcost=0;
+
+    if(simple_optimization(network, nodes, tasks,taskdistr,connection_node,connection_task,dist,allcost,taskcost)){
         for(int i=0;i<T;i++){
-            cout<<tasks[i].ID+1<<" "<<tasks[i].startNodeid+1<<" "<<tasks[i].endNodeid+1<<endl;
+            cout<<tasks[i].ID+1<<" "<<tasks[i].startNodeid+1<<" "<<tasks[i].endNodeid+1<<" "<<taskcost[i]<<endl;
         }
         for(int i=0;i<N;i++){
             cout<<nodes[i].ID+1<<" "<<nodes[i].occupiedGPU<<endl;
         }
+        cout<<allcost<<endl;
     }
     else cout<<"该任务不可优化"<<endl;
 }

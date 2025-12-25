@@ -2,6 +2,9 @@
 #include <bits/stdc++.h>
 #include <utility>
 using namespace std;
+
+int INFLL=1e9;
+
 template<class T,class E>
 class Graphmtx : public Graph<T,E>{
 private:
@@ -110,6 +113,27 @@ public:
         return true;
     }
 
+    int** getCostMatrix(){
+        int** cost;
+        cost = new int*[cap];
+        for(int i=0;i<cap;i++) cost[i]=new int[cap];
+        for(int i=0;i<cap;i++){
+            for(int j=0;j<cap;j++){
+                if(hasedge[i][j])
+                cost[i][j]=edge[i][j].path_cost;
+                else
+                cost[i][j]=INFLL;
+            }
+        }
+        return cost;
+    }
+
+    /*edge=new E*[cur_maxVertices];
+        connect=vector<int>(cap,-1);
+        for(int i=0;i<cur_maxVertices;i++){
+            edge[i]=new E[cur_maxVertices];
+        }*/
+
     bool insertEdgeByID(int id1,int id2,E e){
         if(numedges==numvertices*(numvertices-1)/2){
             if(!hasedge[id1][id2]) return false;
@@ -121,6 +145,7 @@ public:
         edge[id2][id1]=e;
         hasedge[id1][id2]=true;
         hasedge[id2][id1]=true;
+        numedges++;
         Union(*verticeslist[id1],*verticeslist[id2]);
         return true;
     }
@@ -154,10 +179,51 @@ public:
         }
     }
     vector<vector<T*>> getConnection(){return connection;}
+    pair<vector<vector<long long>>, vector<vector<int>>> floydDistNext() {
+    vector<vector<long long>> dist(cap, vector<long long>(cap, INFLL));
+    vector<vector<int>> nxt(cap, vector<int>(cap, -1));
+
+    for(int i = 0; i < cap; i++){
+        dist[i][i] = 0;
+        nxt[i][i] = i;
+    }
+
+    // 初始化边
+    for(int i = 0; i < cap; i++){
+        for(int j = 0; j < cap; j++){
+            if(hasedge[i][j]){
+                long long w = (long long)edge[i][j].path_cost;
+                if(w < dist[i][j]){
+                    dist[i][j] = w;
+                    nxt[i][j] = j;   // i->j 下一跳就是 j
+                }
+            }
+        }
+    }
+
+    // Floyd + 更新 nxt
+    for(int k = 0; k < cap; k++){
+        for(int i = 0; i < cap; i++){
+            if(dist[i][k] == INFLL) continue;
+            for(int j = 0; j < cap; j++){
+                if(dist[k][j] == INFLL) continue;
+                long long nd = dist[i][k] + dist[k][j];
+                if(nd < dist[i][j]){
+                    dist[i][j] = nd;
+                    nxt[i][j] = nxt[i][k]; // i->j 的下一跳继承 i->k 的下一跳
+                }
+            }
+        }
+    }
+
+    return {dist, nxt};
+}
+
+    
 protected:
     //返回类代表元的id
     int find(T v){
-        int id=get_vertice_id(v);
+        int id=v.ID;
         while(connect[id]>=0){
             id=connect[id];
         }
