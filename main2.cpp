@@ -26,7 +26,7 @@ struct Task{
     int demand;
 };
 
-bool dfs(vector<Task>& tasks,vector<Node>& nodes,vector<Node*>& nodeptr,vector<int>& taskid,int k,int tasksize,vector<int>& taskcost,vector<vector<long long>> dist,int& allcost){//k表示当前处理到该连通分量中的第几个任务(0-based)
+bool dfs(vector<Task>& tasks,vector<Node>& nodes,vector<Node*>& nodeptr,vector<int>& taskid,int k,int tasksize,vector<int>& taskcost,vector<vector<int>> dist,int& allcost){//k表示当前处理到该连通分量中的第几个任务(0-based)
     if(k==tasksize) return true;
     int curtaskid=taskid[k];
     int need=tasks[curtaskid].demand;
@@ -48,7 +48,7 @@ bool dfs(vector<Task>& tasks,vector<Node>& nodes,vector<Node*>& nodeptr,vector<i
     return false;
 }
 
-bool simple_optimization(Graph<Node,Edge>& network,vector<Node>& nodes,vector<Task>& tasks,vector<vector<int>>& taskdis,vector<vector<Node*>>& connection_node,vector<vector<int>>& connection_task,vector<int>& taskcost,vector<vector<long long>> dist,int& allcost){
+bool simple_optimization(Graph<Node,Edge>& network,vector<Node>& nodes,vector<Task>& tasks,vector<vector<int>>& taskdis,vector<vector<Node*>>& connection_node,vector<vector<int>>& connection_task,vector<int>& taskcost,vector<vector<int>> dist,int& allcost){
     int n=connection_node.size();//有n个连通分量
     for(int cur_connection=0;cur_connection<n;cur_connection++){
         //对每个连通分量进行任务分配————先对该连通分量的任务按照demand非递增排序

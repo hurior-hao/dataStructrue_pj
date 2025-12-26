@@ -13,8 +13,8 @@ struct Node{
 };
 
 struct Edge{
-    int v1id;
-    int v2id;
+    int v1id;//所连接的节点1的ID
+    int v2id;//所连接的节点2的ID
     int path_cost;
     int bandwidth;
 };
@@ -26,14 +26,26 @@ struct Task{
     int demand;
 };
 
-bool dfs(vector<Task>& tasks,vector<Node>& nodes,vector<Node*>& nodeptr,vector<int>& taskid,int k,int tasksize,vector<vector<long long>> dist,int& allcost,vector<int>& taskcost){//k表示当前处理到该连通分量中的第几个任务(0-based)
+/*以下各个参数含义：
+tasks为输入的任务列表，tasks[i]是ID为i的任务
+nodes为输入的节点列表，nodes[i]是ID为i的节点
+nodeptr为当前连通分量中所含节点的节点指针
+taskid为当前连通分量中所含任务的任务ID
+k表示当前正在迁移第k个（从0开始）任务
+tasksize为taskid.size（），即当前连通分量中的任务数量
+dist为使用Floyd算法求得的最短路径（二维向量）
+allcost维护整个问题中的总消耗
+taskcost[i]维护ID为i的任务在整个迁移过程中的消耗
+*/
+bool dfs(vector<Task>& tasks,vector<Node>& nodes,vector<Node*>& nodeptr,vector<int>& taskid,int k,int tasksize,vector<vector<int>>& dist,int& allcost,vector<int>& taskcost){//k表示当前处理到该连通分量中的第几个任务(0-based)
     if(k==tasksize) return true;
     int curtaskid=taskid[k];
     int need=tasks[curtaskid].demand;
-    sort(nodeptr.begin(),nodeptr.end(),[&](Node* n1,Node* n2){
+    vector<Node*> nodeptr_copy=nodeptr;
+    sort(nodeptr_copy.begin(),nodeptr_copy.end(),[&](Node* n1,Node* n2){
         return dist[tasks[curtaskid].startNodeid][n1->ID]<dist[tasks[curtaskid].startNodeid][n2->ID];
     });
-    for(auto x:nodeptr){
+    for(auto x:nodeptr_copy){
         if((*x).availableGPU-(*x).occupiedGPU>=need){
             allcost+=tasks[curtaskid].demand*dist[tasks[curtaskid].startNodeid][(*x).ID];
             (*x).occupiedGPU+=need;
@@ -51,7 +63,18 @@ bool dfs(vector<Task>& tasks,vector<Node>& nodes,vector<Node*>& nodeptr,vector<i
     return false;
 }
 
-bool simple_optimization(Graph<Node,Edge>& network,vector<Node>& nodes,vector<Task>& tasks,vector<vector<int>>& taskdis,vector<vector<Node*>>& connection_node,vector<vector<int>>& connection_task,vector<vector<long long>> dist,int& allcost,vector<int>& taskcost){
+/*以下为各个参数的含义：
+network表示根据输入所建立的图网络
+nodes为输入的节点列表
+tasks为输入的任务列表
+taskdis是一个二维向量，taskdis[i]中存放着ID为i的任务起始时要面对的任务的id
+connection_node[i]表示图网络中第i个连通分量中所含的节点的指针
+connection_task[i]表示图网络第i个连通分量中所含的任务的id
+dist存放着Floyd算法求出的最短路径
+allcost维护整个问题的消耗
+taskcost[i]维护id为i的任务的迁移消耗
+*/
+bool advanced_optimization(Graph<Node,Edge>& network,vector<Node>& nodes,vector<Task>& tasks,vector<vector<int>>& taskdis,vector<vector<Node*>>& connection_node,vector<vector<int>>& connection_task,vector<vector<int>>& dist,int& allcost,vector<int>& taskcost){
     int n=connection_node.size();//有n个连通分量
     for(int cur_connection=0;cur_connection<n;cur_connection++){
         //对每个连通分量进行任务分配————先对该连通分量的任务按照demand非递增排序
@@ -65,6 +88,22 @@ bool simple_optimization(Graph<Node,Edge>& network,vector<Node>& nodes,vector<Ta
     }
     return true;
 }
+
+
+    //获得从节点s到节点t的路径
+    vector<int> getPath(int s,int t,const vector<vector<int>>& nxt){
+    if(nxt[s][t]==-1) return {};
+    vector<int> path;
+    int cur=s;
+    path.push_back(cur);
+    while(cur!=t){
+        cur=nxt[cur][t];
+        if(cur==-1) return {};
+        path.push_back(cur);
+    }
+    return path;
+}
+
 
 int main(){
     int N,M,T;
@@ -118,7 +157,7 @@ int main(){
 
     int allcost=0;
 
-    if(simple_optimization(network, nodes, tasks,taskdistr,connection_node,connection_task,dist,allcost,taskcost)){
+    if(advanced_optimization(network, nodes, tasks,taskdistr,connection_node,connection_task,dist,allcost,taskcost)){
         for(int i=0;i<T;i++){
             cout<<tasks[i].ID+1<<" "<<tasks[i].startNodeid+1<<" "<<tasks[i].endNodeid+1<<" "<<taskcost[i]<<endl;
         }
@@ -126,6 +165,84 @@ int main(){
             cout<<nodes[i].ID+1<<" "<<nodes[i].occupiedGPU<<endl;
         }
         cout<<allcost<<endl;
+
+//附加要求：带宽限制
+    //收集需要迁移的任务
+    vector<int> move; // 存 task id (0-based)
+    for(int i=0;i<T;i++){
+        if(tasks[i].startNodeid != tasks[i].endNodeid) move.push_back(i);
+    }
+
+    //对这些任务求迁移路径（节点序列）
+    vector<vector<int>> pathNodes(T);
+    for(int tid: move){
+        pathNodes[tid] = getPath(tasks[tid].startNodeid, tasks[tid].endNodeid, next);
+        }
+
+    //这里我采用“先对转移路径短（即总带宽占用小）的任务进行迁移”的策略，也就是按路径长度对待迁移任务进行升序排序
+    auto pathLen = [&](int tid){ return (int)pathNodes[tid].size()-1; };
+    sort(move.begin(), move.end(), [&](int a,int b){
+        return pathLen(a) < pathLen(b);
+    });
+
+    // 把每条边带宽读出来
+    vector<vector<int>> bw(N, vector<int>(N, 0));
+    for(int u=0;u<N;u++){
+        for(int v=u+1;v<N;v++){
+            if(network.hasEdgeByID(u,v)) bw[u][v] = network.getBandwidthByID(u,v);
+        }
+    }
+
+    //分轮：不断从头开始遍历 move，能迁移就迁移并消耗带宽
+    vector<vector<int>> rounds; // rounds[k] 存本轮迁移的 task id
+    auto norm = [&](int a,int b){ if(a>b) swap(a,b); return make_pair(a,b); };
+
+    while(!move.empty()){
+        vector<vector<int>> remain = bw;   // 本轮剩余带宽
+        vector<int> thisRound;
+        vector<int> nextMove;
+
+        for(int tid: move){
+            // 判断当前带宽是否允许该任务迁移
+            bool ok = true;
+            auto &p = pathNodes[tid];
+            for(int i=0;i+1<(int)p.size();i++){
+                auto [u,v] = norm(p[i], p[i+1]); // u<v
+                if(remain[u][v] <= 0){ ok=false; break; }
+            }
+            if(!ok){
+                nextMove.push_back(tid);
+                continue;
+            }
+
+            // 可以迁移：消耗路径上每条边 1 带宽
+            for(int i=0;i+1<(int)p.size();i++){
+                auto [u,v] = norm(p[i], p[i+1]);
+                remain[u][v]--;
+            }
+            thisRound.push_back(tid);
+        }
+
+        rounds.push_back(thisRound);
+        move.swap(nextMove);
+    }
+
+    // ===== 输出：总轮次 + 每轮 taskid 迁移路径 =====
+    cout << "total_step_number:" <<rounds.size() << "\n";
+    for(int r=0;r<(int)rounds.size();r++){
+        cout << "time_step " << (r+1) << "\n";
+        for(int tid: rounds[r]){
+            // 输出：taskid 路径（1-based）
+            cout << (tid+1) << " ";
+            auto &p = pathNodes[tid];
+            for(int i=0;i<(int)p.size();i++){
+                if(i) cout << "->";
+                cout << (p[i]+1);
+            }
+            cout << "\n";
+        }
+    }
+
     }
     else cout<<"该任务不可优化"<<endl;
 }

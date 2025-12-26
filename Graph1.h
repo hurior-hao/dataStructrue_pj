@@ -179,8 +179,8 @@ public:
         }
     }
     vector<vector<T*>> getConnection(){return connection;}
-    pair<vector<vector<long long>>, vector<vector<int>>> floydDistNext() {
-    vector<vector<long long>> dist(cap, vector<long long>(cap, INFLL));
+    pair<vector<vector<int>>, vector<vector<int>>> floydDistNext() {
+    vector<vector<int>> dist(cap, vector<int>(cap, INFLL));
     vector<vector<int>> nxt(cap, vector<int>(cap, -1));
 
     for(int i = 0; i < cap; i++){
@@ -192,7 +192,7 @@ public:
     for(int i = 0; i < cap; i++){
         for(int j = 0; j < cap; j++){
             if(hasedge[i][j]){
-                long long w = (long long)edge[i][j].path_cost;
+                int w = (int)edge[i][j].path_cost;
                 if(w < dist[i][j]){
                     dist[i][j] = w;
                     nxt[i][j] = j;   // i->j 下一跳就是 j
@@ -217,7 +217,13 @@ public:
     }
 
     return {dist, nxt};
+
 }
+
+    int size() const { return cap; }
+    bool hasEdgeByID(int u,int v) const { return hasedge[u][v]; }
+    int getBandwidthByID(int u,int v) const { return edge[u][v].bandwidth; }
+
 
     
 protected:
