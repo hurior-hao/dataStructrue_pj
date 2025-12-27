@@ -36,22 +36,32 @@ tasksize为taskid.size（），即当前连通分量中的任务数量
 dist为使用Floyd算法求得的最短路径（二维向量）
 allcost维护整个问题中的总消耗
 taskcost[i]维护ID为i的任务在整个迁移过程中的消耗
+
+【新增说明】：
+order是预处理好的节点访问顺序：
+order[conn_idx][s] 是“连通分量 conn_idx 内节点指针列表”，按 dist[s][node] 升序排列
+conn_idx 表示当前正在处理的连通分量编号
 */
-bool dfs(vector<Task>& tasks,vector<Node>& nodes,vector<Node*>& nodeptr,vector<int>& taskid,int k,int tasksize,vector<vector<int>>& dist,int& allcost,vector<int>& taskcost){//k表示当前处理到该连通分量中的第几个任务(0-based)
+bool dfs(vector<Task>& tasks,vector<Node>& nodes,vector<Node*>& nodeptr,vector<int>& taskid,int k,int tasksize,
+         vector<vector<int>>& dist,int& allcost,vector<int>& taskcost,
+         const vector<vector<vector<Node*>>>& order,int conn_idx){//k表示当前处理到该连通分量中的第几个任务(0-based)
     if(k==tasksize) return true;
     int curtaskid=taskid[k];
     int need=tasks[curtaskid].demand;
-    vector<Node*> nodeptr_copy=nodeptr;
-    sort(nodeptr_copy.begin(),nodeptr_copy.end(),[&](Node* n1,Node* n2){
-        return dist[tasks[curtaskid].startNodeid][n1->ID]<dist[tasks[curtaskid].startNodeid][n2->ID];
-    });
-    for(auto x:nodeptr_copy){
+
+    // 直接使用预排序好的顺序：order[conn_idx][startNode]
+    int s = tasks[curtaskid].startNodeid;
+    const auto& nodeptr_ordered = order[conn_idx][s];
+
+    for(auto x: nodeptr_ordered){
         if((*x).availableGPU-(*x).occupiedGPU>=need){
             allcost+=tasks[curtaskid].demand*dist[tasks[curtaskid].startNodeid][(*x).ID];
             (*x).occupiedGPU+=need;
             tasks[curtaskid].endNodeid=(*x).ID;
             taskcost[curtaskid]+=tasks[curtaskid].demand*dist[tasks[curtaskid].startNodeid][(*x).ID];
-            if(dfs(tasks,nodes,nodeptr,taskid,k+1,tasksize,dist,allcost,taskcost)) return true;
+
+            if(dfs(tasks,nodes,nodeptr,taskid,k+1,tasksize,dist,allcost,taskcost,order,conn_idx)) return true;
+
             //这种情况下无解，于是回溯
             taskcost[curtaskid]-=tasks[curtaskid].demand*dist[tasks[curtaskid].startNodeid][(*x).ID];
             (*x).occupiedGPU-=need;
@@ -73,22 +83,39 @@ connection_task[i]表示图网络第i个连通分量中所含的任务的id
 dist存放着Floyd算法求出的最短路径
 allcost维护整个问题的消耗
 taskcost[i]维护id为i的任务的迁移消耗
+
+
 */
-bool advanced_optimization(Graph<Node,Edge>& network,vector<Node>& nodes,vector<Task>& tasks,vector<vector<int>>& taskdis,vector<vector<Node*>>& connection_node,vector<vector<int>>& connection_task,vector<vector<int>>& dist,int& allcost,vector<int>& taskcost){
+bool advanced_optimization(Graph<Node,Edge>& network,vector<Node>& nodes,vector<Task>& tasks,vector<vector<int>>& taskdis,
+                           vector<vector<Node*>>& connection_node,vector<vector<int>>& connection_task,
+                           vector<vector<int>>& dist,int& allcost,vector<int>& taskcost){
     int n=connection_node.size();//有n个连通分量
+
+    // 预处理：order[conn][s] = 该连通分量内节点指针，按 dist[s][node] 升序
+    vector<vector<vector<Node*>>> order(n, vector<vector<Node*>>(nodes.size()));
+    for(int conn=0; conn<n; conn++){
+        for(int s=0; s<(int)nodes.size(); s++){
+            order[conn][s] = connection_node[conn];
+            sort(order[conn][s].begin(), order[conn][s].end(), [&](Node* n1, Node* n2){
+                return dist[s][n1->ID] < dist[s][n2->ID];
+            });
+        }
+    }
+
     for(int cur_connection=0;cur_connection<n;cur_connection++){
         //对每个连通分量进行任务分配————先对该连通分量的任务按照demand非递增排序
         sort(connection_task[cur_connection].begin(),connection_task[cur_connection].end(),[&](int id1,int id2){
-        return tasks[id1].demand>tasks[id2].demand;}   
-    );
+            return tasks[id1].demand>tasks[id2].demand;}
+        );
+
         vector<Node*> nodeptr=connection_node[cur_connection];
         vector<int> taskid=connection_task[cur_connection];
         int tasksize=taskid.size();
-        if(!dfs(tasks,nodes,nodeptr,taskid,0,tasksize,dist,allcost,taskcost)) return false;
+
+        if(!dfs(tasks,nodes,nodeptr,taskid,0,tasksize,dist,allcost,taskcost,order,cur_connection)) return false;
     }
     return true;
 }
-
 
     //获得从节点s到节点t的路径
     vector<int> getPath(int s,int t,const vector<vector<int>>& nxt){
@@ -106,8 +133,11 @@ bool advanced_optimization(Graph<Node,Edge>& network,vector<Node>& nodes,vector<
 
 
 int main(){
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
     int N,M,T;
-   cin>>N>>M>>T;
+    if(!(cin>>N>>M>>T)) return 0;
     Graphmtx<Node,Edge> network(N);//构建图网络
     vector<Node> nodes(N);//存放节点。输入id为i+1的节点存储在nodes[i]中
     int real_id;//将要读入的(真实)id
@@ -136,7 +166,7 @@ int main(){
     int real_taskid,real_startid;
     //读入任务信息
     for(int i=0;i<T;i++){
-        cin>>real_taskid>>real_startid>>tasks[i].demand;
+        cin>>real_taskid>>real_startid>>tasks[real_taskid-1].demand;
         tasks[real_taskid-1].ID=real_taskid-1;
         tasks[real_taskid-1].startNodeid=real_startid-1;
         tasks[real_taskid-1].endNodeid=real_startid-1;
@@ -161,8 +191,11 @@ int main(){
         for(int i=0;i<T;i++){
             cout<<tasks[i].ID+1<<" "<<tasks[i].startNodeid+1<<" "<<tasks[i].endNodeid+1<<" "<<taskcost[i]<<endl;
         }
+        vector<int> finalGPU(N,0);
+        for(int i=0;i<T;i++)
+            finalGPU[tasks[i].endNodeid]+=tasks[i].demand;
         for(int i=0;i<N;i++){
-            cout<<nodes[i].ID+1<<" "<<nodes[i].occupiedGPU<<endl;
+            cout<<nodes[i].ID+1<<" "<<finalGPU[i]<<endl;
         }
         cout<<allcost<<endl;
 
@@ -227,7 +260,7 @@ int main(){
         move.swap(nextMove);
     }
 
-    // ===== 输出：总轮次 + 每轮 taskid 迁移路径 =====
+    //输出：总轮次 + 每轮 taskid 迁移路径
     cout << "total_step_number:" <<rounds.size() << "\n";
     for(int r=0;r<(int)rounds.size();r++){
         cout << "time_step " << (r+1) << "\n";
