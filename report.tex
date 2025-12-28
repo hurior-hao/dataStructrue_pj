@@ -1,0 +1,165 @@
+% !TEX program = xelatex
+\documentclass[UTF8,a4paper,12pt]{ctexart}
+
+\usepackage{geometry}
+\geometry{left=2.2cm,right=2.2cm,top=2.2cm,bottom=2.2cm}
+
+\usepackage{enumitem}
+\setlist[itemize]{leftmargin=2em,itemsep=0.25em,topsep=0.25em}
+\setlist[description]{leftmargin=2.5em,itemsep=0.25em,topsep=0.25em}
+
+\setlength{\parindent}{2em}
+\setlength{\parskip}{0.35em}
+\renewcommand{\baselinestretch}{1.15}
+
+\begin{document}
+
+\noindent\textbf{摘要：}本项目使用深度优先搜索（DFS）加回溯对状态空间进行遍历来以满足基本要求。高级要求实现中保留DFS+回溯，而对迁移成本进行优化则通过启发式思路实现：首先将根据输入建立的图网络按照连通分量进行划分，将问题拆分为对每个连通分量求解。对于每个连通分量，首先迁移demand大的任务，这样可以降低回溯次数。其次，在迁移特定任务A时，优先考虑其迁移成本消耗较少的节点，相比基础版本能显著降低总迁移成本。实现附加要求则通过启发式思想与贪心策略尽量降低迁移轮数：在高级要求实现中确定每个任务的最终节点后，优先对迁移路径短的任务进行迁移（只要路径上各边的剩余带宽足够）。
+
+\section*{代码解释}
+
+\subsection*{代码文件1:”Graph.h”：}
+此文件实现图数据结构的抽象基类
+
+\subsection*{代码文件2：“Graphmtx.h”：}
+此文件实现用邻接矩阵表示边的图(以T模板类作为节点数据，E模板类作为边数据)，主要成员函数和变量说明如下：
+
+\subsubsection*{主要成员变量：}
+\begin{itemize}
+  \item Vector<T*> verticeslist:存放各节点指针
+  \item E** edge:邻接矩阵
+  \item int cap:输入的节点数目(N)
+  \item Vector<int>  connect:用于实现并查集的父节点数组
+  \item Vector<vector<T*>>  connection:每个分量代表一个连通分量，收集了该连通分量中包含的节点的指针
+\end{itemize}
+
+\subsubsection*{主要成员函数：}
+\begin{itemize}
+  \item Graphmtx(int cur\_maxVertices)/Graphmtx():初始化邻接矩阵edge与hasedge，并初始化并查集数组connect。
+  \item insertVertice(T\& v):按v.ID将节点指针存入verticeslist，用于后续按ID快速访问节点。
+  \item insertEdgeByID(int id1,int id2,E e)/insertEdge(T v1,T v2,E e):在邻接矩阵中写入边信息并设置hasedge，同时调用Union维护连通分量信息。
+  \item find(T v)/Union(T v1,T v2):并查集的查找与合并，用于维护图的连通性。
+  \item computeConnect():根据并查集结果生成connection，将所有节点按连通分量分组。
+  \item getConnection():返回connection（连通分量划分结果）。
+  \item floydDistNext():运行Floyd算法得到dist(最短路代价)与nxt，用于迁移成本计算与路径恢复。
+  \item getCostMatrix():得到迁移成本矩阵（有边则为path\_cost，无边为INF），便于以矩阵形式使用边权。
+  \item hasEdgeByID/getBandwidthByID:查询边是否存在/边带宽.
+\end{itemize}
+
+\subsection*{代码文件3：”main.cpp”}
+
+\paragraph{Struct定义：}
+\begin{itemize}
+  \item Node代表服务器节点，其中availableGPU表示最大承载，occupiedGPU表示最终承载(初始化为0，在求解过程中会累加)
+  \item Edge代表服务器之间的边连接，path\_cost表示该边的迁移消耗，bandwidth表示该边的带宽。
+  \item Task代表任务，startNodeid表示起始所在的节点的id，endNodeid表示最终所在的节点的id,demand表示该任务所占用的GPU数量。
+\end{itemize}
+
+\paragraph{函数定义以及简介：}
+\begin{itemize}
+  \item dfs:对当前连通分量的第k个任务进行尝试寻找可以容纳的节点，若找到则对第k+1个任务调用dfs，以此遍历状态空间，不存在解时回溯。
+  \item advanced\_optimization:对每个连通分量的任务按照demand降序进行排列，然后对第一个任务调用dfs。
+  \item getPath:获得最短路径中两个节点之间的具体路径，以便在分轮调度中维护各边的带宽。
+  \item readInputPart:读入输入
+  \item bandwidthSchedulingPart:进行分轮调度
+\end{itemize}
+
+\paragraph{main函数：}
+读入N、M、T，然后调用readInputPart函数读入输入。readInputPart首先读入节点信息，并据此建立图网络network，之后读入边信息并插入network。读入边信息后就可以调用network.computeConnect()和network.floydDistNext来分别得到连通分量和最短路径二维向量，最后读入任务信息并按ID存入tasks向量（此项目实现中，代码内部默认id为0到N-1或0到T-1，输出时再加一）。
+
+\paragraph{问题求解：}
+调用advanced\_optimization，函数内部对network的每个连通分量的迁移任务逐个求解。对于特定的连通分量，优先迁移demand大的任务可以降低回溯次数，所以先将初始节点属于该分量的任务按照demand递减排序，并将其ID收集到taskid向量里。
+
+然后调用dfs，先对taskid[0](即demand最大的任务)尝试迁移。这里的尝试采用贪心策略：优先尝试该连通分量中距离taskid[0]的起始节点更近的节点。特别地，如果taskid[0]的初始节点就能容纳，就不需要迁移。成功迁移taskid[0]后，再调用dfs对taskid[1]尝试迁移，依次递归，若对taskid中的每个任务都按贪心策略迁移成功则返回递归栈，若从某个任务开始找不到可迁移的节点则进行回溯。
+
+“优先考虑距离初始节点的最短路径更小的节点进行迁移”这一贪心策略可以降低总成本，实验结果如下：
+
+\paragraph{代码采用贪心策略（总迁移成本=1）}
+\noindent\textbf{输入：}
+\begin{verbatim}
+3 2 2
+1 4
+2 10
+3 1
+1 2 10 10
+1 3 1 10
+1 1 4
+2 1 1
+\end{verbatim}
+
+\noindent\textbf{输出：}
+\begin{verbatim}
+1 1 1 0
+2 1 3 1
+1 4
+2 0
+3 1
+1
+\end{verbatim}
+
+\paragraph{代码未采用贪心策略（总迁移成本=10）}
+\noindent\textbf{输入：}
+\begin{verbatim}
+3 2 2
+1 4
+2 10
+3 1
+1 2 10 10
+1 3 1 10
+1 1 4
+2 1 1
+\end{verbatim}
+
+\noindent\textbf{输出：}
+\begin{verbatim}
+1 1 1 0
+2 1 2 10
+1 4
+2 1
+3 0
+10
+\end{verbatim}
+
+\vspace{6em}
+
+\noindent\rule{\linewidth}{0.4pt}
+
+\vspace{6em}
+
+对任务求解完毕，即求得每个任务合理的endNodeid后，main函数最后调用bandwidthSchedulingPart,采用贪心策略进行分轮调度。
+
+bandwidthSchedulingPart首先用move向量收集endNodeid不同于startNodeid的任务，即发生迁移的任务。然后调用getPath对move中的每个任务求迁移路径并存放到pathNodes中，据此求出每条路径的长度。接着优先对迁移路径短的任务进行迁移，为此对move按照迁移路径的长度进行递增排序。
+
+之后不断从头开始遍历move直到move为空，于对当前任务，只要剩余带宽足够就迁移，同时将该任务移除move，维护剩余带宽。函数最后输出迁移轮次的信息。
+
+\paragraph{本项目中迁移轮次的输出格式如下：}
+\begin{verbatim}
+total_step_number:n //总迁移轮次
+
+time_step 1
+
+taskid1 startNodeid->mediumNodeid->endNodeid
+
+taskid2 startNodeid->mediumNodeid->endNodeid
+
+......
+
+time_step 2
+
+taskid k startNodeid->mediumNodeid->endNodeid
+
+......
+
+......
+
+time_step n
+
+......
+\end{verbatim}
+
+\paragraph{参考：}
+1.我第一版在求解时未采用dfs+回溯，而是朴素地对每个过载的节点中的任务进行迁移。然后来我发现对于某些实际上有解的输入，该思路不能确保找到解。因此我在互联网上搜索了这一问题是否有完备性的算法。最终选择dfs+回溯这一算法并进行实现。
+
+2.我让大模型生成了一些样例，发现对于规模较大的样例，该算法的运行时间容易过长。大模型指出了一个可优化的地方：我在dfs迁移第k个任务时，每次都对当前连通分量的节点的指针向量进行复制，然后按照k的信息对copy进行排序（按照最短路径升序），这导致每次调用dfs都有较大开销。因此按照他的建议，我在对第0个任务dfs前就进行预处理。
+
+\end{document}

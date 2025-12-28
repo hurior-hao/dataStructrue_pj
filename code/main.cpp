@@ -169,7 +169,7 @@ void readInputPart(int N,int M,int T,
     }
 
     //收集每个连通分量中需要面对的的所有任务的id
-    for(int i=0;i<connection_node.size();i++){
+    for(size_t i=0;i<connection_node.size();i++){
         for(auto x:connection_node[i]){
             for(auto taskid:taskdistr[(*x).ID]){
                 connection_task[i].push_back(taskid);

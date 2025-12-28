@@ -128,12 +128,6 @@ public:
         return cost;
     }
 
-    /*edge=new E*[cur_maxVertices];
-        connect=vector<int>(cap,-1);
-        for(int i=0;i<cur_maxVertices;i++){
-            edge[i]=new E[cur_maxVertices];
-        }*/
-
     bool insertEdgeByID(int id1,int id2,E e){
         if(numedges==numvertices*(numvertices-1)/2){
             if(!hasedge[id1][id2]) return false;
@@ -179,10 +173,11 @@ public:
         }
     }
     vector<vector<T*>> getConnection(){return connection;}
+
     pair<vector<vector<int>>, vector<vector<int>>> floydDistNext() {
+
     vector<vector<int>> dist(cap, vector<int>(cap, INFLL));
     vector<vector<int>> nxt(cap, vector<int>(cap, -1));
-
     for(int i = 0; i < cap; i++){
         dist[i][i] = 0;
         nxt[i][i] = i;
@@ -201,7 +196,7 @@ public:
         }
     }
 
-    // Floyd + 更新 nxt
+    // Floyd算法求解最短路径
     for(int k = 0; k < cap; k++){
         for(int i = 0; i < cap; i++){
             if(dist[i][k] == INFLL) continue;
@@ -244,18 +239,4 @@ protected:
         connect[par_id_2]=par_id_1;
         return;
     }
-
-    /*bool empty(){return numedges==0;}
-    bool full(){return numvertices==maxVertices||numedges==numvertices*(numvertices-1)/2;}
-    int vertices_num(){return numvertices;}
-    int edges_num(){return numedges;}
-    virtual T get_vertice(int i)=0;
-    virtual E get_edge(int i,int j)=0;//返回v[i]和v[j]之间的边
-    virtual int get_vertice_pos(T v)=0;
-    virtual int getFirstNeighborPos(T v)=0;
-    virtual int getNextNeighborPos(T v,T w)=0;
-    virtual bool insertVertice(T v)=0;
-    virtual bool insertEdge(T v1,T v2,E e)=0;
-    virtual bool removeVertice(T v)=0;
-    virtual bool removeEdge(T v1,T v2);*/
 };

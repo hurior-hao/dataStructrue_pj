@@ -1,5 +1,5 @@
 #include <bits/stdc++.h>
-#include "Graph1.h"
+#include "Graphmtx.h"
 using namespace std;
 
 struct Node{
@@ -48,7 +48,7 @@ bool dfs(vector<Task>& tasks,vector<Node>& nodes,vector<Node*>& nodeptr,vector<i
     return false;
 }
 
-bool simple_optimization(Graph<Node,Edge>& network,vector<Node>& nodes,vector<Task>& tasks,vector<vector<int>>& taskdis,vector<vector<Node*>>& connection_node,vector<vector<int>>& connection_task,vector<int>& taskcost,vector<vector<int>> dist,int& allcost){
+bool simple_optimization(Graphmtx<Node,Edge>& network,vector<Node>& nodes,vector<Task>& tasks,vector<vector<int>>& taskdis,vector<vector<Node*>>& connection_node,vector<vector<int>>& connection_task,vector<int>& taskcost,vector<vector<int>> dist,int& allcost){
     int n=connection_node.size();//有n个连通分量
     for(int cur_connection=0;cur_connection<n;cur_connection++){
         //对每个连通分量进行任务分配————先对该连通分量的任务按照demand非递增排序
